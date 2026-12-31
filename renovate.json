@@ -1,5 +1,50 @@
 {
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:base"
+  ],
+  "customDatasources": {
+    "pio": {
+      "description": "PlatformIO Registry",
+      "defaultRegistryUrlTemplate": "https://api.registry.platformio.org/v3/packages/{{packageName}}",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\": [.versions, function($v) { {\"version\": $v.name, \"releaseTimestamp\": $v.released_at} }]}"
+      ]
+    }
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "PlatformIO platform versions (platform = name@version)",
+      "managerFilePatterns": ["/(^|/)platformio\\.ini$/"],
+      "matchStrings": [
+        "^platform\\s*=\\s*(?<pkgname>[\\w-]+)@(?<currentValue>[\\w][\\w.+-]*)\\s*#\\s*[^#]*renovate:\\s*pio\\s*=\\s*(?<packageName>[\\w.-]+/\\w+/[^#;\\n]+?)\\s*$"
+      ],
+      "depNameTemplate": "{{{pkgname}}}",
+      "datasourceTemplate": "custom.pio",
+      "versioningTemplate": "semver-coerced"
+    },
+    {
+      "customType": "regex",
+      "description": "PlatformIO lib_deps and platform_packages versions (name @ version)",
+      "managerFilePatterns": ["/(^|/)platformio\\.ini$/"],
+      "matchStrings": [
+        "^\\s*[^#\\n]*?\\s+@\\s+(?<currentValue>[\\w][\\w.+-]*)\\s*#\\s*[^#]*renovate:\\s*pio\\s*=\\s*(?<packageName>[\\w.-]+/\\w+/[^#;\\n]+?)\\s*$"
+      ],
+      "depNameTemplate": "{{{packageName}}}",
+      "datasourceTemplate": "custom.pio",
+      "versioningTemplate": "semver-coerced"
+    },
+    {
+      "customType": "regex",
+      "description": "GitHub git-tag dependencies anchored in platformio.ini",
+      "managerFilePatterns": ["/(^|/)platformio\\.ini$/"],
+      "matchStrings": [
+        "^(?<depName>https://github\\.com/[^#\\s]+\\.git)#(?<currentValue>[^\\s#]+)\\s*#\\s*[^#]*renovate:\\s*github-tags\\s*=\\s*(?<packageName>[\\w.-]+/[\\w.-]+)\\s*$"
+      ],
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "semver-coerced"
+    }
   ]
 }
