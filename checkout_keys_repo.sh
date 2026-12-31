@@ -23,4 +23,4 @@ if [ ! -n "$GIT_REPO" ]; then
 fi
 
 echo "Cloning $GIT_REPO"
-echo git clone "$GIT_REPO" config
+git clone "$GIT_REPO" config
