@@ -59,7 +59,7 @@ Commands:
 
 ## Firmware
 
-This project requires [Platformio](https://platformio.org/) and the [STM32 Cube Programmer](https://www.st.com/en/development-tools/stm32cubeprog.html). Both need to be installed and available in the PATH.
+This project requires [Platformio](https://platformio.org/). Building also works out of the box from the pinned dependency versions (no extra logins). For provisioning device keys and local flashing see [docs/setup-tools.md](docs/setup-tools.md) - `tools/init_lorawan_keys.py` works with either STM32CubeProgrammer (ST, login required, workstation only) or OpenOCD (pipeline-safe), while the default `upload_command` still uses STM32CubeProgrammer's `STM32_Programmer_CLI` and needs it in the PATH.
 
 Keys for each detected device will be stored under `config/devices.ini`. Before you run for the first time please create the file and include your app EUI (or modify afterwards). You can create this by registering a new app at the [TTN](https://console.thethingsnetwork.org/applications) console. The file should have:
 ```

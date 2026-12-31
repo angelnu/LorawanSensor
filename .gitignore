@@ -1,5 +1,6 @@
 .pio
 .venv
+__pycache__/
 .vscode
 .clang_complete
 .gcc-flags.json
