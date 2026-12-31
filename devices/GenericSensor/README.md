@@ -75,6 +75,8 @@ Used to detect when a car is parked in a parking lot.
   For programming either use the platformio UI or any of the following CLI commands:
   - `pio run -t upload -e distance_v1` - PCB v2, STM32 L4
   - `pio run -t upload -e distance_v1_debug` - PCB v2, STM32 L4, debug
+  - `pio run -t upload -e distance_v1_short` - **Short mode + 20 ms timing budget** for <=1 m installs: fastest wake (~21 ms ranging wait vs ~95 ms), certified ~1.35 m in *any* ambient light; readings >1 m clamp to 10 dm ("nothing in front"); TX threshold still downlink-tunable (0x02)
+  - `pio run -t upload -e distance_v1_long` - **Long mode + factory timing budget** (identical behaviour to plain `distance_v1`): up to ~3.6 m in the dark, degrades below 1 m under strong ambient light - only for deep/shaded installs
 - [3D Printed cage](cages/distance):
   - ![Cage Mount](pictures/DistanceSensor_v1_mount.jpg)
   - ![PBC view](pictures/DistanceSensor_v1_overview.jpg)

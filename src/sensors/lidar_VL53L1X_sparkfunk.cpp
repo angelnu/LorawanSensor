@@ -33,7 +33,9 @@ class Sensor_lidar: Sensor{
 static Sensor_lidar sensor;
 
 #define DEFAULT_MIN_PERCENTAGE_DISTANCE_2_SEND 5;
-#define LIDAR_MAX_DISTANCE_DM 40.00f
+#ifndef LIDAR_MAX_DISTANCE_DM
+#define LIDAR_MAX_DISTANCE_DM 40.00f   // overridable: -DLIDAR_MAX_DISTANCE_DM=10
+#endif
 #define DEFAULT_DISTANCE_OFFSET 0
 #define MAX_INIT_MS 20
 
@@ -75,6 +77,10 @@ void Sensor_lidar::init(bool firstTime){
     ivLidar.setDistanceModeLong();
   #endif
   ivLidar.setOffset(device_config.device.distance_offset);
+  #ifdef LIDAR_TIMING_BUDGET_MS
+    // build-flag driven: e.g. 20 ms legal ONLY in Short mode (datasheet)
+    ivLidar.setTimingBudgetInMs(LIDAR_TIMING_BUDGET_MS);
+  #endif
   ivLidar.startRanging();
   PH_SET(ph_li1);
 
