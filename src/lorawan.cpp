@@ -5,6 +5,9 @@
 #include <SPI.h>
 #include <hal/hal.h>
 #include "lorawan.h"
+#ifdef OTA_ENABLED
+#include "ota/ota.h"
+#endif
 
 /* **************************************************************
  * keys
@@ -261,6 +264,49 @@ void lorawan_process_command() {
     log_debug_ln(F("SENDING BUILD TOOLCHAIN"));
     lorawan_send((uint8_t*)(&__VERSION__), sizeof(__VERSION__));
     break;
+
+  //OTA delta staging: [offset u32 LE][data...] - offset/len 8-byte aligned,
+  //offset 0 first erases the staging region (see src/ota/ota.h)
+  #ifdef OTA_ENABLED
+  case 0x08:
+    if (data_len >= 4) {
+      const uint8_t* ob = data_ptr + 1;
+      uint32_t off = (uint32_t)ob[0] | ((uint32_t)ob[1] << 8) |
+                     ((uint32_t)ob[2] << 16) | ((uint32_t)ob[3] << 24);
+      if (ota_stage_write(off, data_ptr + 5, data_len - 4)) {
+        log_info(F("OTA chunk staged, off="));
+        log_info_ln(off);
+      }
+    } else {
+      log_error_ln(F("OTA chunk: too short"));
+    }
+    break;
+
+  //OTA commit: [patch_len][patch_crc][new_size][new_crc] - verifies the
+  //staged payload, writes the header and reboots into the bootloader
+  case 0x09:
+    if (data_len == 16) {
+      const uint8_t* b = data_ptr + 1;
+      uint32_t patch_len = (uint32_t)b[0] | ((uint32_t)b[1] << 8) |
+                           ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
+      uint32_t patch_crc = (uint32_t)b[4] | ((uint32_t)b[5] << 8) |
+                           ((uint32_t)b[6] << 16) | ((uint32_t)b[7] << 24);
+      uint32_t new_size  = (uint32_t)b[8] | ((uint32_t)b[9] << 8) |
+                           ((uint32_t)b[10] << 16) | ((uint32_t)b[11] << 24);
+      uint32_t new_crc   = (uint32_t)b[12] | ((uint32_t)b[13] << 8) |
+                           ((uint32_t)b[14] << 16) | ((uint32_t)b[15] << 24);
+      if (ota_commit(patch_len, patch_crc, new_size, new_crc)) {
+        log_info_ln(F("OTA staged OK -> rebooting to bootloader"));
+        log_flush();
+        NVIC_SystemReset();
+      } else {
+        log_error_ln(F("OTA commit failed"));
+      }
+    } else {
+      log_error_ln(F("OTA commit: bad length"));
+    }
+    break;
+  #endif //OTA_ENABLED
 
   default:
     log_error(F("Unknown command (port ): "));
