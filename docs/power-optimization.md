@@ -14,12 +14,14 @@ Images: `release.bin` 4d6fe62b / `debugsleep.bin` b7ad6b89.
 | Bench window average (78 s post-POR, release) | **568 µA** | see join-storm caveat below |
 | Window energy decomposition | reposo 3.2 µA (44 % of samples) · MCU-activo ≈ 1.0 mA median, 44 % of samples, 34.6 mAs · radio 9.6 mAs | |
 
-**Caveat — join storm:** 44 % of a post-reset window is active ≈ the bench
-device was retrying OTAA joins (no gateway accepting during captures;
-every power-on loses the RAM session and rejoins). A field device that has
-joined once and stays joined does NOT look like this window. Any future
-"average consumption" figure must be re-measured **in joined condition**
-(expected profile ≈ the engineering model below, not 568 µA).
+**Caveak — rejoin-per-POR windows:** post-flash windows showed 44 % of
+samples active because *every power cycle (flash/POR) discards the RAM
+session and performs a fresh OTAA join*, and a successful join costs
+~18-28 s of radio activity (measured EV trace: EV_JOINING → EV_JOINED →
+EV_TXCOMPLETE in 28.1 s — **joins work**; gateway and EUI/key triple
+verified end-to-end). A field device that boots once looks nothing like
+those windows: any future "average consumption" figure must be measured
+in a window **without intervening flashes/power cycles**.
 
 ## 2. Engineering model already in the repo (GenericSensor README)
 
@@ -101,11 +103,11 @@ alarm, occupancy lighting) where you already accept ~70-100 µA averages.
 
 ## 5. Recommended levers, ranked by µA per unit of risk
 
-1. **Verify the join state first** — the bench shows what a join storm
-   costs (568 µA window). In the field, confirm the device joins once and
-   TX only on change; re-run the PPK capture in joined condition. Any bug
-   that forces rejoin loops costs two orders of magnitude more than every
-   item below combined.
+1. **Measure joined-and-untouched first** — join itself is fine (EV trace
+   verified), but every rejoin costs ~18-28 s of radio (~50+ mAs). The
+   bench numbers before this correction were rejoin-amplified (568 µA
+   window). Protocol: one flash/power-on → wait for EV_JOINED → capture
+   300 s with zero further disturbance.
 2. **Raise `measure_interval_s`** (downlink cmd 0x02 already supports it):
    the 3 µA measurement share scales 1/interval — 60 s → 5 min = 3 → 0.6 µA.
    Trade: reaction latency only.
