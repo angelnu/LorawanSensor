@@ -5,6 +5,7 @@
 #include <SPI.h>
 #include <hal/hal.h>
 #include "lorawan.h"
+#include "fault.h"
 #ifdef OTA_ENABLED
 #include "ota/ota.h"
 #endif
@@ -159,6 +160,8 @@ void lorawan_setup() {
     //Will joing on first message
     //LMIC_startJoining();
   #endif
+
+  fault_lorawan_is_ready();
 }
 
 #define MS_WAKEUP_EARLY 200
@@ -372,6 +375,9 @@ void lorawan_send(uint8_t* data, u1_t dlen, uint8_t port) {
   log_info_ln(F(" TX_COMPLETE"));
   log_flush();
 
+  // observe TX-without-session (3 strikes => enter_fault_hold)
+  fault_note_tx_without_session(LMIC.devaddr != 0);
+
   lorawan_process_command();
 }
 
@@ -523,6 +529,13 @@ void onEvent (ev_t ev) {
 
     printEvent(ev);
     switch(ev) {
+        case EV_JOINED:
+            fault_note_joined();
+            break;
+        case EV_JOIN_FAILED:
+        case EV_REJOIN_FAILED:
+            fault_note_join_failed();
+            break;
         default:
             break;
     }

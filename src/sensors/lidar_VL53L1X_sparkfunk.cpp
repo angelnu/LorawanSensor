@@ -6,7 +6,9 @@
 //#include <ComponentObject.h>
 //#include <RangeSensor.h>
 #include <SparkFun_VL53L1X.h>
-#include "phase_timing.h"//#include <vl53l1x_class.h>
+#include "phase_timing.h"
+#include "fault.h"
+//#include <vl53l1x_class.h>
 //#include <vl53l1_error_codes.h>
 class Sensor_lidar: Sensor{
     public:
@@ -60,7 +62,8 @@ void Sensor_lidar::init(bool firstTime){
     delay(1);
     if (!wait_left--) {
       log_error_ln("Failed to init lidar VL53L1X!");
-      while(1); //sleep for ever
+      // grave: sensor no inicializa -> radio+rail apagados, park hasta el watchdog
+      enter_fault_hold(F("LIDAR: init failed"));   // (antes: while(1) a CPU activa)
     }
   }
 
@@ -95,8 +98,11 @@ void Sensor_lidar::stop(){
 bool Sensor_lidar::measure_intern() {
   
   PH_SET(ph_lp0);
+  uint16_t poll_guard = 0;
   while (!ivLidar.checkForDataReady())
   {
+    if (++poll_guard > 800)   // > any legal timing budget (max 500 ms)
+      enter_fault_hold(F("LIDAR: data-ready timeout"));
     delay(1);
   }
   PH_SET(ph_lp1);
