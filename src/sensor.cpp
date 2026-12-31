@@ -2,6 +2,7 @@
 #include "config.h"
 
 #include "sleep.h"
+#include "phase_timing.h"
 #include "Wire.h"
 
 // Average
@@ -48,6 +49,7 @@ void Sensors::setup() {
 }
 
 void Sensors::sleep() {
+  PH_SET(ph_sl0);
   if (iv_ready) {
         //Wire.setClock(400000); // use 400 kHz I2C 
         //Wire.setClock(10000); // use 100 kHz I2C 
@@ -62,6 +64,7 @@ void Sensors::sleep() {
         digitalWrite(PB7, LOW);
     }
     iv_ready = false;
+  PH_SET(ph_sl1);
 }
 
 
@@ -69,6 +72,7 @@ bool Sensors::measure(CayenneLPP& lpp){
     
     //Init sensor
     setup();
+    PH_SET(ph_setupo);
     
     //Read sensors
     bool enough_change = false;

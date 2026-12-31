@@ -1,10 +1,15 @@
 #include "config.h"
+#include "phase_timing.h"
 #include "sleep.h"
 #include "lorawan.h"
 #include "sensor.h"
 //#include "STM32LowPower.h"
 #ifdef IWDG_TIME_S
 #include "IWatchdog.h"
+#endif
+
+#ifdef FLOOR_TEST
+void lidar_floor_test_prep();  // see lidar_VL53L1X_sparkfunk.cpp
 #endif
 
 void setup() {
@@ -47,6 +52,9 @@ void setup() {
     print_buildinfo();
     
     Sensors::setup();
+        #ifdef FLOOR_TEST
+        lidar_floor_test_prep();   // autonomous: 33ms TB, 60s IMP
+        #endif
     #ifdef PIN_STATUS_LED
       pinMode(PIN_STATUS_LED, OUTPUT);
       digitalWrite(PIN_STATUS_LED, HIGH);
@@ -66,24 +74,42 @@ void setup() {
 CayenneLPP lpp(51);
 void loop_work() {
 
+    PH_SET(ph_t0);
     #ifdef IWDG_TIME_S
       IWatchdog.reload();
     #endif
     
     lorawan_resume();
+    PH_SET(ph_res);
     
     //Measure
     bool mustSend = Sensors::measure(lpp);
 
     // Start job (sending automatically starts OTAA too)
-    if (mustSend) lorawan_send(lpp.getBuffer(), lpp.getSize());
+    if (mustSend) {
+      PH_SET(ph_tx0);
+      lorawan_send(lpp.getBuffer(), lpp.getSize());
+      PH_SET(ph_tx1);
+    }
 
     lorawan_suspend();
+    PH_SET(ph_end);
+    #ifdef PHASE_TIMING
+      ph_report();
+    #endif
 
 }
 
 void loop() {
+  #ifdef FLOOR_TEST
+    // FLOOR TEST: MCU silent in Stop (arch-B rail), IWDG chunks only
+    #ifdef IWDG_TIME_S
+      IWatchdog.reload();
+    #endif
+    do_sleep(250000);
+  #else
   loop_periodically(device_config.measure_interval_s*1000, loop_work); 
+  #endif
   //log_info(F("WAIT"));
   //while(1){IWatchdog.reload();delay(5*1000);};
 }

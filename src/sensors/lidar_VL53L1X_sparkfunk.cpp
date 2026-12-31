@@ -6,11 +6,14 @@
 //#include <ComponentObject.h>
 //#include <RangeSensor.h>
 #include <SparkFun_VL53L1X.h>
-//#include <vl53l1x_class.h>
+#include "phase_timing.h"//#include <vl53l1x_class.h>
 //#include <vl53l1_error_codes.h>
 class Sensor_lidar: Sensor{
     public:
         Sensor_lidar() : Sensor(__FILE__) {}
+        #ifdef FLOOR_TEST
+        static void floor_test_prep();
+        #endif
     private:
         void set_config(device_config_device_t& specific_device_config) override;
         void init (bool firstTime) override;
@@ -45,6 +48,7 @@ void Sensor_lidar::set_config(device_config_device_t& specific_device_config) {
 
 void Sensor_lidar::init(bool firstTime){
 
+  PH_SET(ph_li0);
   pinMode(PIN_LIDAR_POWER, OUTPUT);
   digitalWrite(PIN_LIDAR_POWER, HIGH);
 
@@ -72,6 +76,7 @@ void Sensor_lidar::init(bool firstTime){
   #endif
   ivLidar.setOffset(device_config.device.distance_offset);
   ivLidar.startRanging();
+  PH_SET(ph_li1);
 
 }
 void Sensor_lidar::stop(){
@@ -83,14 +88,17 @@ void Sensor_lidar::stop(){
 
 bool Sensor_lidar::measure_intern() {
   
+  PH_SET(ph_lp0);
   while (!ivLidar.checkForDataReady())
   {
     delay(1);
   }
+  PH_SET(ph_lp1);
   uint16_t distance_raw_mm = ivLidar.getDistance(); //Get the result of the measurement from the sensor
   peak_signal_mcps = ivLidar.getSignalRate();
   ambient_light_mcps = ivLidar.getAmbientRate();
   ivLidar.clearInterrupt();
+  PH_SET(ph_lr1);
 
   ivLidar.stopRanging();
 
@@ -132,5 +140,15 @@ void Sensor_lidar::send(CayenneLPP& lpp) {
   lpp.addLuminosity(SENSOR_LUMINOSITY_CHANNEL, ambient_light_mcps);
   old_ambient_light_mcps = ambient_light_mcps;
 }
+
+#ifdef FLOOR_TEST
+void Sensor_lidar::floor_test_prep() {
+    sensor.ivLidar.stopRanging();
+    sensor.ivLidar.setTimingBudgetInMs(33);
+    sensor.ivLidar.setIntermeasurementPeriod(60000);
+    sensor.ivLidar.startRanging();
+}
+void lidar_floor_test_prep() { Sensor_lidar::floor_test_prep(); }
+#endif
 
 #endif

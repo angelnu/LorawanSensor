@@ -1,6 +1,7 @@
 #if defined(ARDUINO_ARCH_STM32)
 
 #include "sensor.h"
+#include "phase_timing.h"
 class Common_stm32_sensor: Sensor{
     public:
         Common_stm32_sensor() : Sensor(__FILE__) {}
@@ -74,10 +75,12 @@ uint32_t Common_stm32_sensor::readVref()
 
 bool Common_stm32_sensor::measure_intern() {
   
+  PH_SET(ph_c0);
   uint32_t VRef = readVref();
   //Loop until the Vref is stable ( within 10 mv)
   for (uint32_t new_VRef = readVref(); VRef/10 != new_VRef/10; new_VRef = readVref()) {
     VRef = new_VRef;
+    PH_INC(ph_vit);
   }
   battery_v = 1.0f * VRef / 1000;
   temp_c = readTempSensor(VRef);
@@ -88,6 +91,7 @@ bool Common_stm32_sensor::measure_intern() {
   log_debug(F("TEMP C: "));
   log_debug_ln(temp_c, 1);
 
+  PH_SET(ph_c1);
   //Find if it a value has changed enough
   return (
       (100.0f*(abs(battery_v - old_battery_v) / MAX_VOLTAGE_V) >= device_config.device.min_percentage_v_2_send) ||

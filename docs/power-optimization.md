@@ -122,8 +122,9 @@ real again.
 
 ## 6. Re-measurement protocol (for the next bench session)
 
-1. Power via PPK2 CLI (bench is unpowered without an active session —
-   established finding), flash `release.bin`, **join TTN successfully once**.
+1. Power in ammeter mode with the internal source disconnected:
+   `ppk2-cli --source=false …` (rule documented in setup-tools.md),
+   flash `release.bin`, **join TTN successfully once**.
 2. Let it run ≥ 5 min joined, then `ppk2-cli --time 300`.
 3. Compute stationarity (median of successive 60 s blocks) before quoting
    any "average" number.

@@ -105,6 +105,23 @@ Backend selection of `tools/init_lorawan_keys.py`:
 - The PPK2 shows up as two `ttyACM` serial interfaces (measurement data +
   control) plus a HID interface; permission rule 71-nrf.rules covers both.
 
+## Invocation rule for the PPK2 (important)
+
+**Always start measurements with `--source=false`.** The rig feeds the
+board in *ammeter/pass-through* mode from an external supply; the PPK2's
+internal source output is **not wired to the board**, so source mode
+leaves the target unpowered:
+
+```bash
+/home/angel/go/bin/ppk2-cli --source=false --time 300 > capture.raw
+```
+
+Known tool quirk (v0.0.0): the stream can soft-stall silently (no
+samples, no stderr, exit later). A wrapper that counts lines and
+restarts the CLI after >10 s of silence avoids lost sessions — each
+restart is a benign power-on reset of the target (the flash setup
+survives it).
+
 ## Quick sanity checks
 
 ```bash
