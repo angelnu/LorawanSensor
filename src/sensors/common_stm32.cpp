@@ -22,9 +22,9 @@ static Common_stm32_sensor sensor;
 
 #define ADC_RANGE (1<<ADC_RESOLUTION)
 #define DEFAULT_MIN_PERCENTAGE_V_2_SEND 1;
-#define MAX_VOLTAGE_V 3.3
+#define MAX_VOLTAGE_V 3.3f
 #define DEFAULT_MIN_PERCENTAGE_T_2_SEND 10;
-#define MAX_TEMP_C 100.0
+#define MAX_TEMP_C 100.0f
 
 void Common_stm32_sensor::set_config(device_config_device_t& specific_device_config){
     specific_device_config.min_percentage_v_2_send = DEFAULT_MIN_PERCENTAGE_V_2_SEND;
@@ -62,9 +62,9 @@ uint32_t Common_stm32_sensor::readVref()
         float adcCalTemp130C = static_cast<float>(*ADC_TEMP_3V0_130C);
 
         //Read and convert to calibration value
-        float adcTempValue = 1.0 * averageAnalogInput(ATEMP, device_config.measure_average) * VRef / CALIBRATION_REFERENCE_VOLTAGE;
+        float adcTempValue = 1.0f * averageAnalogInput(ATEMP, device_config.measure_average) * VRef / CALIBRATION_REFERENCE_VOLTAGE;
 
-        return (adcTempValue - adcCalTemp30C)/(adcCalTemp130C - adcCalTemp30C) * (130.0 - 30.0) + 30.0;
+        return (adcTempValue - adcCalTemp30C)/(adcCalTemp130C - adcCalTemp30C) * (130.0f - 30.0f) + 30.0f;
     }
 #else
     float Common_stm32_sensor::readTempSensor(int32_t VRef) {return 0;}
@@ -79,7 +79,7 @@ bool Common_stm32_sensor::measure_intern() {
   for (uint32_t new_VRef = readVref(); VRef/10 != new_VRef/10; new_VRef = readVref()) {
     VRef = new_VRef;
   }
-  battery_v = 1.0 * VRef / 1000;
+  battery_v = 1.0f * VRef / 1000;
   temp_c = readTempSensor(VRef);
 
   //Debug output
@@ -90,8 +90,8 @@ bool Common_stm32_sensor::measure_intern() {
 
   //Find if it a value has changed enough
   return (
-      (100.0*(abs(battery_v - old_battery_v) / MAX_VOLTAGE_V) >= device_config.device.min_percentage_v_2_send) ||
-      (100.0*(abs(temp_c - old_temp_c) / MAX_TEMP_C) >= device_config.device.min_percentage_t_2_send)
+      (100.0f*(abs(battery_v - old_battery_v) / MAX_VOLTAGE_V) >= device_config.device.min_percentage_v_2_send) ||
+      (100.0f*(abs(temp_c - old_temp_c) / MAX_TEMP_C) >= device_config.device.min_percentage_t_2_send)
     );
 }
 

@@ -199,7 +199,7 @@ class lorawan_device:
     def extract_MCU_data(self, programmer_output):
 
         for line in programmer_output.split('\n'):
-            if "Flash size" in line:
+            if "Flash size" in line or "NVM size" in line: #NVM size: wording of newer STM32CubeProgrammer versions
                 if "64 KBytes" in line:
                     self.__flash_size = 64 * 1024
                 elif "128 KBytes" in line:

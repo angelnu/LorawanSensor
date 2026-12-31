@@ -53,7 +53,7 @@ Commands:
 - 0x06 - Read firmware GIT commit
   - Additional downlink bytes: none
   - Output: ASCII string
-- 0x07 - Read firmware BUILD date
+- 0x07 - Read build toolchain (compiler version; build date/time are not stored so builds stay reproducible)
   - Additional downlink bytes: none
   - Output: ASCII string
 
@@ -76,8 +76,6 @@ Settings unchanged
 DEVICE VERSION: 3
 DEVICE CONFIG: 0x02033C00053C64005802010A05FF
 Device UID: 0x3200230006504D3843353720
-BUILD DATE: Jun 21 2020
-BUILD TIME: 18:07:48
 COMMIT ID: e3d1d3b5d34d39d88d90022d6fe365ebce3887b5
 APPEUI: 0x.....
 DEVEUI: 0x....

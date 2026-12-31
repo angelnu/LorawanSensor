@@ -71,10 +71,8 @@ void print_buildinfo() {
     log_info(F("Device UID: "));
         print_hex_mem((uint8_t*)UID_BASE, UID_BYTES_LENGTH);
     #endif
-    log_info(F("BUILD DATE: "));
-        log_info_ln(__DATE__);
-    log_info(F("BUILD TIME: "));
-        log_info_ln(__TIME__);
+    // Build date/time intentionally NOT stored: they break reproducible
+    // builds - identify firmware via COMMIT ID (downlink 0x06) instead.
     log_info(F("COMMIT ID: "));
         log_info_ln(GIT_COMMIT_ID);
     log_info(F("APPEUI: "));

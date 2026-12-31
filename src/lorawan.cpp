@@ -87,7 +87,7 @@ void lorawan_setup() {
   // Required for ATmega328/ATmega32U4 (8MHz) otherwise downlink messages
   // and OTAA joins on lower spreading factors will likely fail.
   #ifdef LMIC_CLOCK_ERROR_PERCENTAGE
-    LMIC_setClockError(LMIC_CLOCK_ERROR_PERCENTAGE * (MAX_CLOCK_ERROR / 100.0));
+    LMIC_setClockError(LMIC_CLOCK_ERROR_PERCENTAGE * (MAX_CLOCK_ERROR / 100.0f));
   #endif
 
   #ifdef ABP_MODE
@@ -258,10 +258,10 @@ void lorawan_process_command() {
     break;
   
   case 0x07:
-    log_debug_ln(F("SENDING BUILD DATE"));
-    lorawan_send((uint8_t*)(&__DATE__), sizeof(__DATE__));
+    log_debug_ln(F("SENDING BUILD TOOLCHAIN"));
+    lorawan_send((uint8_t*)(&__VERSION__), sizeof(__VERSION__));
     break;
-  
+
   default:
     log_error(F("Unknown command (port ): "));
     log_error(port);

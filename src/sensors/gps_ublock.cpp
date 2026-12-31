@@ -148,9 +148,9 @@ void Sensor_gps::stop() {
 bool Sensor_gps::measure_intern() {
 
   ivGPS.checkUblox();
-  possition.latitude_d  = 0.0000001 * ivGPS.getLatitude();
-  possition.longitude_d = 0.0000001 * ivGPS.getLongitude();
-  possition.altitude_m  = 0.001 * ivGPS.getAltitude();
+  possition.latitude_d  = 0.0000001f * ivGPS.getLatitude();
+  possition.longitude_d = 0.0000001f * ivGPS.getLongitude();
+  possition.altitude_m  = 0.001f * ivGPS.getAltitude();
   SIV = ivGPS.getSIV();
 
   //Debug output

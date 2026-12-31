@@ -26,7 +26,7 @@ class Sensor_lidar: Sensor{
 static Sensor_lidar sensor;
 
 #define DEFAULT_MIN_PERCENTAGE_DISTANCE_2_SEND 5;
-#define LIDAR_MAX_DISTANCE_DM 40.00
+#define LIDAR_MAX_DISTANCE_DM 40.00f
 #define DEFAULT_DISTANCE_OFFSET 100
 
 void Sensor_lidar::set_config(device_config_device_t& specific_device_config) {
@@ -73,7 +73,7 @@ bool Sensor_lidar::measure_intern() {
   ambient_light_mcps = ivLidar.ranging_data.ambient_count_rate_MCPS;
 
   //Adjust distances
-  distance_dm = 0.01 * distance_raw_mm; //Use dm to use at best the 2 decimals in Cayene analog
+  distance_dm = 0.01f * distance_raw_mm; //Use dm to use at best the 2 decimals in Cayene analog
   log_debug(F("Range status: "));
   log_debug_ln(ivLidar.ranging_data.range_status);
   if (distance_dm > LIDAR_MAX_DISTANCE_DM)
@@ -105,7 +105,7 @@ bool Sensor_lidar::measure_intern() {
 
   //Find if it a value has changed enough
   return (
-       (100.0*(abs(distance_dm - old_distance_dm) / LIDAR_MAX_DISTANCE_DM) >= device_config.device.min_percentage_distance_2_send)
+       (100.0f*(abs(distance_dm - old_distance_dm) / LIDAR_MAX_DISTANCE_DM) >= device_config.device.min_percentage_distance_2_send)
      );
 }
 
