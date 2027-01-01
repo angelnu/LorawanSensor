@@ -178,17 +178,14 @@ void os_sleep(uint32_t maxPeriod = TX_MAC_HORIZON_MS) {
   if (maxPeriod <= MS_WAKEUP_EARLY)
     return;
 
-  if (! os_queryTimeCriticalJobs(((sleepPeriod + maxPeriod))*1000 >> US_PER_OSTICK_EXPONENT)) {
-    // No MAC job within the horizon. That does NOT mean "nothing to do":
-    // the EU868 duty/backoff ladder (SF12 join retries count in minutes)
-    // can park the *next* job far beyond maxPeriod. The old behaviour
-    // (return instantly) made lorawan_send()'s wait loop busy-spin at full
-    // CPU for the whole ladder - the TB20 "hang": mA burn, serial silent
-    // (log_debug compiled out), no guard covered it. Nap in PRECISE instead:
-    // WFI keeps millis()/osticks() ticking so the job still fires on time.
-    do_sleep(maxPeriod - MS_WAKEUP_EARLY, SLEEP_MODE_PRECISE);
-    return;
-  }
+  if (! os_queryTimeCriticalJobs(((sleepPeriod + maxPeriod))*1000 >> US_PER_OSTICK_EXPONENT))
+   return; // MUST stay responsive: without LMIC_USE_INTERRUPTS the radio is
+           // polLed via os_runloop_once at ~1 kHz. An earlier attempt napped
+           // here (59.8 s WFI): TXDONE wake ran its ISR but the RX setup job
+           // only executed at wake-end -> both RX windows were already over ->
+           // join-accept never processed, TXRXPEND stuck at 0x88C, device
+           // re-joined forever (A/B 2027-01-01: pre-fix joins in 21 s, napping
+           // build never). The spin is the price of receiving.
 
   while (period > 0) {
     period /= 2;
@@ -379,9 +376,9 @@ void lorawan_send(uint8_t* data, u1_t dlen, uint8_t port) {
   const uint32_t wait_start_ms = millis();
   uint32_t wait_beat_ms = wait_start_ms;
   while ( LMIC.opmode & (OP_POLL | OP_TXDATA | OP_JOINING | OP_TXRXPEND)) {
-    // Drain posted (non-time-critical) jobs FIRST: os_sleep()'s nap branch
-    // keys only off timed jobs, and a posted startJoining/engineUpdate job
-    // must not be delayed by up to one nap slice.
+    // Drain posted (non-time-critical) jobs FIRST so startJoining/engineUpdate
+    // posted from TX start run before we idle; os_sleep() itself must NOT
+    // sleep here (see note above) - staying awake keeps radio polled at ~1 kHz.
     os_runloop_once();
     os_sleep();
     os_runloop_once();

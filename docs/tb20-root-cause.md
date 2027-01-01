@@ -1,90 +1,78 @@
 # Root cause: the `distance_v1_short` (TB20) stall
 
-Closed 2027-01-01 at code level. Symptom it explains: after flashing
-`distance_v1_short`, the device could sit **silent for minutes after
-`... Sending 26 bytes...`** with **no `FAULT`, no reset and no debug output**
-(the 0-FAULT/165 s diagnostic window) — which made it look like a TB20-specific
-sensor hang. It was not: nothing in the 20 ms timing-budget path ever faulted,
-and the guards added for init/data-ready never fired.
+Revised 2027-01-01 after the join-failure incident, which **overturned the
+first hypothesis**. This file now records the corrected chain and the failed
+first fix, because the wrong diagnosis matters as much as the right one.
 
-## The mechanism
+## The corrected mechanism (what actually happens)
 
-`lorawan_send()` waits for TX/join completion with:
+The device transmits a JOIN REQUEST and then has to *hear* the join-accept:
 
-```c
-while (LMIC.opmode & (OP_POLL|OP_TXDATA|OP_JOINING|OP_TXRXPEND)) {
-    os_sleep(); os_runloop_once();
-}
-```
+1. Transmit → radio raises **TXDONE** → `os_runloop_once()` observes it and
+   arms **RX1/RX2** → network's accept arrives ~5 s later in RX1 → `EV_JOINED`.
+2. **Without `LMIC_USE_INTERRUPTS` the radio is serviced by polling inside
+   `os_runloop_once()` at ~1 kHz** (the loop's `hal_sleep()` wakes on systick).
+   The polling spin is therefore load-bearing, not a defect.
 
-and `os_sleep()` had:
+If polling stops after `EV_TXSTART`, the chain freezes exactly where we
+observed: `TXRXPEND` stuck (`opmode=0x88C`), no `EV_TXCOMPLETE` ever, zero
+frames decoded, while the PPK2 shows the board emitting joins normally.
 
-```c
-if (! os_queryTimeCriticalJobs([next 60 s])) return;   // "nothing to do"
-```
+## Round 1 (wrong): "busy-spin = the bug"
 
-Two facts collide:
+First analysis called the no-job `return` in `os_sleep()` a power bug and
+replaced it with a 59.8 s PRECISE nap. **That broke receiving**: TXDONE's ISR
+fired during WFI, but its chain only continued at wake-end — RX1/RX2 were long
+over, the network's accept was missed, the device re-joined forever.
 
-1. The EU868 join ladder spacing is `LMICeu868_nextJoinTime()` = wait until
-   `bands[BAND_MILLI].avail` (band duty on the join channel): after a missed
-   join accept the *next* retry job lies **minutes out** (~2.5 min at 1 %
-   centi duty for an SF12 frame, ~25 min if the milli band applies).
-2. Any job further than the next 60 s makes `os_queryTimeCriticalJobs()` say
-   "nothing to do" → the early `return` fired on **every** iteration →
-   neither branch ever slept → **the wait loop busy-spun at full CPU** for
-   the whole spacing. Worse: if the flags are ever set with *zero* jobs
-   scheduled, the old code spun **forever**.
+Evidence that convicted the nap (and exonerated everything else):
 
-Observed from outside: mA burn, `TX_COMPLETE` never printed within the
-capture, `log_debug`(`Waiting..`) compiled out in release, and none of the
-sensor/MAC guards touch this loop → **0 FAULT, indistinguishable from a TB20
-hang**. Why the TB20 sessions kept meeting it: every flash resets the RAM
-OTAA session, so each TB20 bench iteration re-joins from scratch (3 banners in
-`serial_short.raw`), and a single missed join accept on a PPK2-wired bench is
-enough to enter the long retry spacing.
-
-## Evidence trail
-
-| Check | Result |
+| Test | Result |
 |---|---|
-| Driver path for Short+20 ms (`SetTimingBudgetInMs` case 20) | present, applied after `setDistanceModeShort()` ✓ |
-| All `*_debug` captures: any `log_debug`/`EV_` line? | **0** — release builds, visibility gap found |
-| `FAULT:` / `Reset from watchdog` in every `.raw` capture | **0** — guards never fired |
-| `os_sleep()` early return (jobs beyond 60 s) | **busy spin, structurally proven** |
-| EU868 join spacing after a missed accept | `bands[BAND_MILLI].avail` >> 60 s ✓ |
-| banner `0x03` `0x08` **`0xFF 0xFF`** in *every* capture | `is_debug=0xFF` never persisted ⇒ read mismatch **every boot** ⇒ defaults rewritten **every boot**, `Settings written` ×N / `Settings unchanged` ×0 across all raws (README documents `Settings unchanged` as the healthy line) |
+| TTN Live Data export (18:26–18:37): join request heard | ✅ RSSI −66 dBm / SNR +11, MIC valid (`js.join.accept`) |
+| TTN sent the accept | ✅ `ns.down.transmission.success` @18:37:00 (5 accepts in 11 min sent while device stayed deaf) |
+| TTN downlink params vs firmware | RX1 = 5 s/868.3/SF8 = same as uplink, device listens correctly; **RX2 = 869.525/SF12 but firmware expects 868.525/SF9** (`EU_863_870_TTN` vs classic EU.. RX2 fallback doubly mismatched — unrelated to the primary failure but means the fallback can never rescue an RX1 miss) |
+| DEBUG build trace | `EV_JOINING → EV_TXSTART → silence` — no RX processing at all |
+| **A/B, clean PPK window** | **pre-fix (2f6699f): TX_COMPLETE in 21.3 s** ✅ · napping build: never joins in 6 windows ✗ |
+| keys/devNonce/timing diff vs previous day | all exonerated (keys byte-identical, devNonce random per POR, 0 TTN-timing lines touched) |
 
-## Fixes (all in this change)
+Earlier A/B results were void: one window had a PPK2 soft-stall (+160/2400
+lines) and another had its serial stolen by a parallel monitor — lesson
+recorded: run exactly one serial reader and verify PPK line count per block.
 
-1. `os_sleep()`: when no job falls in the next 60 s, **nap in
-   `SLEEP_MODE_PRECISE`** (WFI keeps `millis()`/osticks ticking) instead of
-   returning instantly — the wait loop can no longer spin.
-2. `lorawan_send()` wait loop: **60 s heartbeat** (`TX-ladder opmode=0x..`,
-   release-visible `log_info`) + **hard cap** (`TX_WAIT_MAX_MS`, default
-   60 min, `-D` overridable) that dumps `LMIC.opmode` and parks via
-   `enter_fault_hold()`. A future stall now names itself on serial.
-3. **`is_debug` written to the wrong struct** (`config.cpp`): the flag was
-   stored on the old copy, so `read_device_config()` rejected EEPROM on every
-   single boot — all captures show `Settings written` and **never**
-   `Settings unchanged` (which the README documents as normal), and every
-   reboot silently reverted downlink config (`0x02`) to compile defaults.
-   Fixed to write `device_config_new`; first boot after this fix rewrites
-   once, then validates.
-4. **`Vref` stability loop capped** (16 spins → warning) — last unbounded
-   loop in a measurement cycle.
-5. **New env `distance_v1_short_debug`**: TB20 + `DEBUG`, so the next bench
-   session sees `EV_JOINING/EV_JOINED/...` and every `log_debug` line while
-   reproducing on the 20 ms build (release captures had none).
+## Fixes kept from round 1 (all verified, none touch scheduling)
 
-## How to confirm on the bench (next session)
+- `lorawan_send()`: 60 s release-visible heartbeat (`TX-ladder opmode=…`) +
+  hard cap (`TX_WAIT_MAX_MS`, default 60 min) → opmode dump + fault park.
+  A future stall now names itself on serial instead of freezing silently.
+- `config.cpp`: `is_debug` written to the persisted struct — boards converge
+  (`Settings unchanged`) instead of rewriting EEPROM every boot and silently
+  reverting downlink `0x02` config.
+- `common_stm32`: temperature trigger set to 255 (max score is 160 ⇒ can
+  never transmit on temperature alone; value still in the payload), Vref
+  settle loop capped at 16 spins.
+- `devices.h`: distance config schema 3 → 4 so defaults reach converged
+  units (banner `0x0408…`, `min_t=0xFF` confirmed on hardware).
+- `distance_v1_short_debug` env (TB20 + DEBUG) to close the visibility gap.
 
-1. `pio run -t upload -e distance_v1_debug` (or the new
-   `distance_v1_short_debug`), join once, then flash-through a couple of times
-   to force re-joins like the TB20 sessions did.
-2. A healthy ladder now prints `NNNNN TX-ladder opmode=0xNN` once a minute
-   while a retry is spaced far out, then `TX_COMPLETE` — with **μA during the
-   nap** instead of the old busy-spin.
-3. If a wait ever exceeds `TX_WAIT_MAX_MS`, serial shows
-   `TX/join wait exceeded cap, opmode=0x..` followed by
-   `FAULT: TTN: TX/join wait timeout` — that dump is the definitive
-   classification, not a silent window.
+## Open (debt, deliberately NOT fixed)
+
+- **Power of the poll spin** (~2.4 mA while waiting): real measurement cost,
+  but receiving depends on it. The principled fix for a future session is
+  enabling `LMIC_USE_INTERRUPTS` (EXTI-driven radio → true sleep while
+  waiting) or re-testing the nap **only after** RX is armed — bench
+  A/B protocol below must gate any attempt.
+- RX2 mismatch vs `EU_863_870_TTN`: firmware listens 868.525/SF9, TTN plan
+  sends 869.525/SF12 on the fallback window. Harmless while RX1 works;
+  would blind every fallback. Verify the intended plan and align
+  `dn2Dr`/RX2 freq if joins should ever ride RX2.
+
+## Bench protocol (mandatory before any wait/sleep change near the TX path)
+
+1. Single serial reader; PPK line count checked in per-80 s blocks
+   (~800 lines/block = tool healthy, a stall voids the window).
+2. Reset → window ≥120 s → **`TX_COMPLETE` within ~25 s = green**; three
+   `TX-ladder` heartbeats = red (device deaf since `EV_TXSTART`).
+3. Cross-check TTN Live Data: `ns.up.join.process` + downlink
+   `transmission.success` prove the network did its half; absence of
+   `EV_JOINED` locally then implicates the RX chain.
