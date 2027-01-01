@@ -39,7 +39,11 @@ void init_device_config(bool reset) {
     {
         device_config_new.version_config = DEVICE_CONFIG_VERSION;
         device_config_new.version = DEVICE_VERSION;
-        device_config.is_debug = bool(DEBUG);
+        // was: device_config.is_debug (the OLD struct) -> memcmp always differed,
+        // EEPROM kept the stale is_debug forever => "Settings written" on EVERY
+        // boot and downlink config (0x02) silently reverted to defaults each
+        // reboot. Write the flag on the struct that actually gets persisted.
+        device_config_new.is_debug = bool(DEBUG);
         device_config_new.measure_interval_s = TX_INTERVAL;
         device_config_new.measure_average = DEFAULT_AVERAGE_MEASUREMENTS;
         device_config_new.max_skiped_measurements = DEFAULT_MAX_SKIPED_MEASUREMENTS;

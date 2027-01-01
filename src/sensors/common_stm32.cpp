@@ -24,7 +24,7 @@ static Common_stm32_sensor sensor;
 #define ADC_RANGE (1<<ADC_RESOLUTION)
 #define DEFAULT_MIN_PERCENTAGE_V_2_SEND 3;  // 1% was firing on PPK2 rail noise (3 triggers/h observed); 3% = 99 mV band
 #define MAX_VOLTAGE_V 3.3f
-#define DEFAULT_MIN_PERCENTAGE_T_2_SEND 10;
+#define DEFAULT_MIN_PERCENTAGE_T_2_SEND 255; // ceil: max reachable score is 100/100*100=100 < 255 -> temperature can never trigger a TX (battery+distance only); still see temp in the payload
 #define MAX_TEMP_C 100.0f
 
 void Common_stm32_sensor::set_config(device_config_device_t& specific_device_config){
@@ -77,10 +77,18 @@ bool Common_stm32_sensor::measure_intern() {
   
   PH_SET(ph_c0);
   uint32_t VRef = readVref();
-  //Loop until the Vref is stable ( within 10 mv)
-  for (uint32_t new_VRef = readVref(); VRef/10 != new_VRef/10; new_VRef = readVref()) {
+  //Loop until the Vref is stable ( within 10 mv) - capped: rail noise on a
+  //straddling bucket could otherwise spin here forever (was unbounded,
+  //doc #5 kill-list)
+  for (uint32_t new_VRef = readVref(), vref_spins = 0;
+       VRef/10 != new_VRef/10;
+       new_VRef = readVref()) {
     VRef = new_VRef;
     PH_INC(ph_vit);
+    if (++vref_spins > 16) {
+      log_warning_ln(F("Vref never settled - using last sample"));
+      break;
+    }
   }
   battery_v = 1.0f * VRef / 1000;
   temp_c = readTempSensor(VRef);

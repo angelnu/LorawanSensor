@@ -25,7 +25,9 @@
         uint8_t min_percentage_t_2_send;
     };
 #elif defined(SENSOR_GENERIC_DISTANCE_SMT32)
-    #define DEVICE_CONFIG_VERSION 3
+    #define DEVICE_CONFIG_VERSION 4   // v4: propagate compiled defaults to converged devices
+                                       // (temp trigger disabled = 255 @ common_stm32); costs any
+                                       // downlink-customized config on next boot
     struct device_config_device_t {
         //Distance sensor
         uint8_t min_percentage_v_2_send;

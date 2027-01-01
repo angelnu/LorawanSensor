@@ -165,7 +165,12 @@ void lorawan_setup() {
 }
 
 #define MS_WAKEUP_EARLY 200
-void os_sleep(uint32_t maxPeriod = 60000) {
+#define TX_MAC_HORIZON_MS 60000UL   // os_queryTimeCriticalJobs horizon used here
+#ifndef TX_WAIT_MAX_MS
+  #define TX_WAIT_MAX_MS 3600000UL  // give up (park w/ dump) after 60 min; -D override
+#endif
+#define TX_WAIT_BEAT_MS   60000UL   // release-visible heartbeat cadence
+void os_sleep(uint32_t maxPeriod = TX_MAC_HORIZON_MS) {
 
   uint32_t sleepPeriod = 0;
   uint32_t period = maxPeriod;
@@ -173,8 +178,17 @@ void os_sleep(uint32_t maxPeriod = 60000) {
   if (maxPeriod <= MS_WAKEUP_EARLY)
     return;
 
-  if (! os_queryTimeCriticalJobs(((sleepPeriod + maxPeriod))*1000 >> US_PER_OSTICK_EXPONENT))
-   return;
+  if (! os_queryTimeCriticalJobs(((sleepPeriod + maxPeriod))*1000 >> US_PER_OSTICK_EXPONENT)) {
+    // No MAC job within the horizon. That does NOT mean "nothing to do":
+    // the EU868 duty/backoff ladder (SF12 join retries count in minutes)
+    // can park the *next* job far beyond maxPeriod. The old behaviour
+    // (return instantly) made lorawan_send()'s wait loop busy-spin at full
+    // CPU for the whole ladder - the TB20 "hang": mA burn, serial silent
+    // (log_debug compiled out), no guard covered it. Nap in PRECISE instead:
+    // WFI keeps millis()/osticks() ticking so the job still fires on time.
+    do_sleep(maxPeriod - MS_WAKEUP_EARLY, SLEEP_MODE_PRECISE);
+    return;
+  }
 
   while (period > 0) {
     period /= 2;
@@ -334,7 +348,6 @@ void lorawan_process_command() {
  * *************************************************************/
 void lorawan_send(uint8_t* data, u1_t dlen, uint8_t port) {
 
-
   log_info(millis());
   log_info(F(" Sending "));
   log_info(dlen);
@@ -363,12 +376,33 @@ void lorawan_send(uint8_t* data, u1_t dlen, uint8_t port) {
   log_debug(millis());
   log_debug(F(" Waiting.. "));
 
-
+  const uint32_t wait_start_ms = millis();
+  uint32_t wait_beat_ms = wait_start_ms;
   while ( LMIC.opmode & (OP_POLL | OP_TXDATA | OP_JOINING | OP_TXRXPEND)) {
+    // Drain posted (non-time-critical) jobs FIRST: os_sleep()'s nap branch
+    // keys only off timed jobs, and a posted startJoining/engineUpdate job
+    // must not be delayed by up to one nap slice.
+    os_runloop_once();
     os_sleep();
     os_runloop_once();
-    //HAL_PWR_EnterSLEEPMode(PWR_MAINREGULATOR_ON, PWR_SLEEPENTRY_WFI);
-    //HAL_PWR_EnterSTOPMode(PWR_LOWPOWERREGULATOR_ON, PWR_SLEEPENTRY_WFI);
+
+    // Bounded, observable wait (was =while(1) with no guard and no output):
+    // a heartbeat a minute makes any future stall self-describing on serial,
+    // and the hard cap parks with a dump instead of waiting forever.
+    if (millis() - wait_beat_ms >= TX_WAIT_BEAT_MS) {
+      wait_beat_ms = millis();
+      log_info(millis());
+      log_info(F(" TX-ladder opmode=0x"));
+      log_info_ln(LMIC.opmode, HEX);
+      log_flush();
+    }
+    if (millis() - wait_start_ms > TX_WAIT_MAX_MS) {
+      log_error(F("TX/join wait exceeded cap, opmode=0x"));
+      log_error_ln(LMIC.opmode, HEX);
+      log_error_ln(millis());
+      log_flush();
+      enter_fault_hold(F("TTN: TX/join wait timeout"));
+    }
   }
 
   log_info(millis());
