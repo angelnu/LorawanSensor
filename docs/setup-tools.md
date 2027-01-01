@@ -5,7 +5,7 @@ get it, and which parts are optional. There are three classes:
 
 | Class | Tool | Needed for |
 |---|---|---|
-| required | PlatformIO Core (+ Python 3.10-3.14, git) | building everything |
+- Python version: CI is green on **Python 3.15.3** with PlatformIO 6.2.0 (2026-12-31 Renovate bump, 19/19 envs in the daily cron). Some local packagings still reject 3.15 with `Python version must be 3.10...3.14` (Homebrew did) - if yours does, use the project `.venv` below (tested with Python 3.13).
 | required | OpenOCD | provisioning keys in CI/pipeline (no login to download) |
 | optional | STM32CubeProgrammer (STM32CubeProgrammer CLI + GUI) | one-time option-byte board prep, local flashing; **cannot be fetched by CI** (ST account login) |
 | optional | Nordic Power Profiler II (+ udev rules) | power/current measurements |
