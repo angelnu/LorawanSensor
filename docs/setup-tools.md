@@ -105,6 +105,48 @@ Backend selection of `tools/init_lorawan_keys.py`:
 - The PPK2 shows up as two `ttyACM` serial interfaces (measurement data +
   control) plus a HID interface; permission rule 71-nrf.rules covers both.
 
+### Installing ppk2-cli
+
+The measurement tool used in this repo is the Go CLI of
+[bearsh/ppk2-go](https://github.com/bearsh/ppk2-go) (GPLv2, derived from
+IRNAS' ppk2-api-python). The udev rules above are a prerequisite so the
+two `ttyACM` ports of the PPK2 appear with the right permissions.
+
+- **Requirement**: a recent Go toolchain on PATH (`go version`;
+  developed/tested with go 1.27).
+- **Install (latest)** - exactly what upstream documents:
+
+  ```bash
+  go install github.com/bearsh/ppk2-go/cmd/ppk2-cli@latest
+  ```
+
+- **Install pinned** (reproduces the version documented in this repo;
+  `ppk2-cli --version` must print `v0.0.0-20261111110000-d1a08f37cdac`):
+
+  ```bash
+  go install github.com/bearsh/ppk2-go/cmd/ppk2-cli@d1a08f37cdac
+  ```
+
+- The binary lands in `$GOBIN`, default `~/go/bin` - make sure it is on
+  PATH:
+
+  ```bash
+  # bash
+  export PATH="$HOME/go/bin:$PATH"
+  # fish
+  set -gx PATH "$HOME/go/bin" $PATH
+  ```
+
+- Verify:
+
+  ```bash
+  ppk2-cli --version    # pinned: v0.0.0-20261111110000-d1a08f37cdac
+  ppk2-cli --list       # lists both ttyACM ports of the one PPK2 (same SN)
+  ```
+
+- From here on, measurements follow the invocation rule below
+  (`--source=false`, stall watchdog).
+
 ## Invocation rule for the PPK2 (important)
 
 **Always start measurements with `--source=false`.** The rig feeds the
@@ -130,6 +172,13 @@ openocd --version                      # or: ls ~/.platformio/packages/tool-open
 STM32_Programmer_CLI --version         # optional, workstation only
 python3 tools/init_lorawan_keys.py --help
 ```
+
+## Programming harness (ST-LINK V3 mini breakboard)
+
+Wiring used for flashing, keys provisioning and the serial console
+(SWDIO, SWCLK, RX, TX):
+
+![ST-LINK V3 mini breakboard](STLink-v3mini-breakboard.svg)
 
 ## Provisioning a board that went to sleep
 

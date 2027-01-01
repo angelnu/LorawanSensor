@@ -19,7 +19,7 @@ This verssion is backwards compatible (same posssitions for all components, even
 
 ### Generic Sensor v1
 
-This is the first version without any unneded HW. It is optimised to make it easy to esamble with only the programing pins and the battery holder not being SMD components. It does not external pull-ups so it relays into the internal ones in the MCU -> this is not the best for battery life (40 KOhms drag ca 75 uA) so v2 was develop to allow use larger (such as 10 MOhms) instead.
+This is the first version without any unneeded HW. It is optimised to make it easy to esamble with only the programing pins and the battery holder not being SMD components. It does not external pull-ups so it relies on the internal ones in the MCU -> this is not the best for battery life (40 KOhms drag ca 75 uA) so v2 was developed to allow use larger (such as 10 MOhms) instead.
 
 Since v2 is backwards compatible there is no need to use v1 anymore.
 
@@ -37,10 +37,10 @@ This is mainly for debugging and as base for the other use cases. It is just the
 - Power consumption:
   - measurements: 0,4 mA, 30 ms, 1 measurement/minute
   - transmission: 120 mA, 50 ms, sending once/hour
-  - iddle: 300 uA, 2 s, sending once/hour
+  - idle: 300 uA, 2 s, sending once/hour
   - deep sleep: 2 uA
   - battery: 1400 mAh
-  - theoretical batery live (no auto-discharge): 39 years
+  - theoretical battery life (no auto-discharge): 39 years
 - PINs: none of the external pins used
 - Firmware:
   For programming either use the platformio UI or any of the following CLI commands:
@@ -62,10 +62,10 @@ Used to detect when a car is parked in a parking lot.
 - Power consumption:
   - measurements: 1,5 mA, 120 ms, 1 measurement / 5 minutes (TX_INTERVAL=300 default; adjustable via downlink 0x02)
   - transmission: 120 mA, 50 ms, sending once/hour
-  - iddle: 300 uA, 2 s, sending once/hour
+  - idle: 300 uA, 2 s, sending once/hour
   - deep sleep: 2 uA
   - battery: 1400 mAh
-  - theoretical batery live (no auto-discharge): 23 years
+  - theoretical battery life (no auto-discharge): 23 years
 - PINs:
   - PB7 -> vl53l1x I2C SDA
   - PB6 -> vl53l1x I2C SCL
@@ -88,19 +88,19 @@ Used to detect when a car is parked in a parking lot.
 
 This sensor tracks the state (open/closed) of up to 4 doors or windows. It supports two modes:
 - simple: the state of the door/window is directly reported as soon as it changes
-- perssistent mode (or post-mode): once the door is opened once is reported as open even if it gets closed afterwards. A second sensor is used to reset the reported door status back to closed. The reset is typically associated to a second door used to pick up the post but it could also get connected to a button that plays the same role.
+- persistent mode (or post-mode): once the door is opened once is reported as open even if it gets closed afterwards. A second sensor is used to reset the reported door status back to closed. The reset is typically associated to a second door used to pick up the post but it could also get connected to a button that plays the same role.
 
 - Sensor:
   - 1-8 x [Reed Contact N/O Magnetic Induction Switch](https://www.amazon.de/gp/product/B07SZDGXLC): this switch reports open so far no magnet is close. This would correspond to the door/window being open.
   - 1-8 x Circular magnet
   - 1-8 x 10 MOhms resistor
 - Power consumption:
-  - measurements: 1,5 mA, 40 ms, 2 measurement/day (post mode)
+  - measurements: 1,5 mA, 40 ms, 2 measurements/day (post mode)
   - transmission: 120 mA, 50 ms, sending 2/day
-  - iddle: 300 uA, 2 s, sending once/hour
+  - idle: 300 uA, 2 s, sending once/hour
   - deep sleep: 2 uA + (0.3 * number_of_sensors)
   - battery: 300 mAh
-  - theoretical batery live (no auto-discharge): 23 years
+  - theoretical battery life (no auto-discharge): 23 years
 - PINs (using PCB v1): each sensor needs a big (10 MOhm resistor) pull-up.
   - VCC  -> pull-up resistors
   - PB7  -> cannot be used for interrupts - conflicts with MOSI
