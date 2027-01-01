@@ -22,7 +22,7 @@ class Common_stm32_sensor: Sensor{
 static Common_stm32_sensor sensor;
 
 #define ADC_RANGE (1<<ADC_RESOLUTION)
-#define DEFAULT_MIN_PERCENTAGE_V_2_SEND 1;
+#define DEFAULT_MIN_PERCENTAGE_V_2_SEND 3;  // 1% was firing on PPK2 rail noise (3 triggers/h observed); 3% = 99 mV band
 #define MAX_VOLTAGE_V 3.3f
 #define DEFAULT_MIN_PERCENTAGE_T_2_SEND 10;
 #define MAX_TEMP_C 100.0f

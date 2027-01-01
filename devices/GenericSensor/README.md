@@ -60,7 +60,7 @@ Used to detect when a car is parked in a parking lot.
     - Used [Melopero board](https://www.melopero.com/shop/sensori/prossimita/melopero-vl53l1x-time-of-flight-long-distance-ranging-sensor-breakout/) since it was quickly available in Amazon
     - Ordered some with cover from [China](https://de.aliexpress.com/item/4000110308676.html)
 - Power consumption:
-  - measurements: 1,5 mA, 120 ms, 1 measurement/minute
+  - measurements: 1,5 mA, 120 ms, 1 measurement / 5 minutes (TX_INTERVAL=300 default; adjustable via downlink 0x02)
   - transmission: 120 mA, 50 ms, sending once/hour
   - iddle: 300 uA, 2 s, sending once/hour
   - deep sleep: 2 uA
@@ -76,7 +76,7 @@ Used to detect when a car is parked in a parking lot.
   - `pio run -t upload -e distance_v1` - PCB v2, STM32 L4
   - `pio run -t upload -e distance_v1_debug` - PCB v2, STM32 L4, debug
   - `pio run -t upload -e distance_v1_short` - **Short mode + 20 ms timing budget** for <=1 m installs: fastest wake (~21 ms ranging wait vs ~95 ms), certified ~1.35 m in *any* ambient light; readings >1 m clamp to 10 dm ("nothing in front"); TX threshold still downlink-tunable (0x02)
-  - `pio run -t upload -e distance_v1_long` - **Long mode + factory timing budget** (identical behaviour to plain `distance_v1`): up to ~3.6 m in the dark, degrades below 1 m under strong ambient light - only for deep/shaded installs
+  - `pio run -t upload -e distance_v1_long` - **Long mode + explicit 50 ms timing budget** (plain `distance_v1` keeps the ~100 ms factory default): up to ~3.6 m in the dark, degrades below 1 m under strong ambient light - only for deep/shaded installs; saves ~1.5 uA vs factory budget at the 300 s default
 - [3D Printed cage](cages/distance):
   - ![Cage Mount](pictures/DistanceSensor_v1_mount.jpg)
   - ![PBC view](pictures/DistanceSensor_v1_overview.jpg)

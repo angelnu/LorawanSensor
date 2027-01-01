@@ -19,6 +19,7 @@
 # (stm32l412xx.h): UID_BASE, FLASH_SIZE_DATA_REGISTER, DBGMCU_BASE.
 
 import subprocess
+import re
 import sys
 import os
 import configparser
@@ -361,13 +362,18 @@ class lorawan_device:
     def extract_MCU_data(self, programmer_output):
 
         for line in programmer_output.split('\n'):
-            if "Flash size" in line:
-                if "64 KBytes" in line:
-                    self.__flash_size = 64 * 1024
-                elif "128 KBytes" in line:
-                    self.__flash_size = 128 * 1024
-                else:
-                    raise NameError("Unrecognised flash size")
+            # CubeProg 2.24 says "NVM size"; older builds "Flash size"
+            if re.search(r"(flash|memory|nvm).*(size|capacity)", line, re.I):
+                mm = re.search(r"(\d+)\s*([KM]?)B", line.upper().replace("BYTES","B"))
+                if not mm:
+                    raise NameError("Unrecognised flash size: " + line.strip())
+                kb = int(mm.group(1)) * (1024 if mm.group(2) in ("M",) else 1)
+                if kb not in (64, 128):
+                    if mm.group(2) in ("K", ""):
+                        kb = int(mm.group(1))  # columna en KB
+                    if kb not in (64, 128):
+                        raise NameError("Unrecognised flash size: " + line.strip())
+                self.__flash_size = kb * 1024
             if "Device ID" in line:
                 self.__MCU_ID = int(line.split(":")[1].strip(),16)
             if "Device name" in line:

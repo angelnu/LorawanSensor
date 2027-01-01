@@ -108,7 +108,10 @@ alarm, occupancy lighting) where you already accept ~70-100 µA averages.
    bench numbers before this correction were rejoin-amplified (568 µA
    window). Protocol: one flash/power-on → wait for EV_JOINED → capture
    300 s with zero further disturbance.
-2. **Raise `measure_interval_s`** (downlink cmd 0x02 already supports it):
+NOTE: the shipped default is now TX_INTERVAL=300 s (5 min), so this
+   lever is already the baseline: the ~3 µA measurement share drops to
+   ~0,6 µA. Rows/tables below keep 60 s as reference math.
+2. **Raise `measure_interval_s`** (further) (downlink cmd 0x02 already supports it):
    the 3 µA measurement share scales 1/interval — 60 s → 5 min = 3 → 0.6 µA.
    Trade: reaction latency only.
 3. **`setTimingBudgetInMs(33)`** explicitly (all distance modes legal,
@@ -122,7 +125,46 @@ Expected joint result (joined, stable): **~4-7 µA average ≈ self-discharge
 limited life**, i.e. the README's multi-decade theoretical target becomes
 real again.
 
-## 6. Re-measurement protocol (for the next bench session)
+## 6. Measured: 1-hour run @ 300 s (joined, untouched)
+
+Protocol: `ppk2-cli --source=false`, single power-on, zero flashes,
+3 555 s usable (451 s of boot+join discarded), 0 stream stalls.
+
+| Metric | Value |
+|---|---:|
+| **Mean** | **18.6 uA** |
+| Median / p05 / p95 | 3.16 / 3.12 / 3.20 uA (95 % of time at the floor) |
+| Max (radio peak) | 84.2 mA |
+| Wake cycles | 11 in 59 min; spacings min = med = max = **300.0 s** (cadence exact) |
+| TX (>10 mA) | 2.2 s -> 2 uplinks; serial and PPK agreement (tx=2) |
+| Window energy | 66.0 mAs |
+| Autonomy 1400 mAh | 8.6 years |
+
+Decomposition (closes to 1 %): floor 3.2 + 11 wakes x 3.34 mAs (10.3 uA)
++ 2 uplinks (5.1 uA) = 18.6 uA. The 14 uA projection assumed zero TX.
+
+**Trigger attribution** (serial log, the "what triggered transmission"
+lines): `common_stm32` (battery/temp) requested sending in **3 cycles**
+vs 2 for the lidar, while the thermal band is 10 degC/h (unrealistic at
+night) => the 1 % battery threshold (33 mV) tripped on rail/noise.
+Action: default raised to **3 %** (99 mV band; per-device still tunable
+via downlink 0x02).
+
+### Lever re-pricing at the 300 s default
+
+| Lever | @300 s | Decision |
+|---|---:|---|
+| Battery threshold 1 % -> 3 % | up to -5 uA | **DONE** (evidence above) |
+| Explicit TB 50 ms on `distance_v1_long` | ~-1.5 uA | **DONE** (range still far beyond the 1 m spec; plain `distance_v1` untouched) |
+| Sensor SW-standby instead of power-gating | init = 168 ms x 9.8 mA / 300 s = **5.5 uA** vs standby floor ~6 uA | **SKIPPED - the trade inverted at 300 s**: the hard power-gate (0 uA between cycles) is now *cheaper* than SW-standby. (At 60 s it would have won: 27 > 6.) |
+| `measure_average` 5 -> 2 | -0.35 uA | SKIPPED: extra Vref noise feeds false battery triggers |
+| Threshold hysteresis | guards future noise | DEFERRED; revisit if 3 % still trips |
+
+Battery ladder (1400 mAh): 60 s measured **58.8 uA = 2.7 y** -> 300 s
+measured **18.6 uA = 8.6 y** -> 300 s without spurious TX
+**~14 uA = ~11 y** (self-discharge then dominates).
+
+## 7. Re-measurement protocol (for the next bench session)
 
 1. Power in ammeter mode with the internal source disconnected:
    `ppk2-cli --source=false …` (rule documented in setup-tools.md),

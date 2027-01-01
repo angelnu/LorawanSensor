@@ -121,11 +121,11 @@ enum cayenneLPP_channels {
 // Schedule TX every this many seconds (might become longer due to duty
 // cycle limitations).
 #ifdef TX_INTERVAL
-  //Use directly
+  //Use directly (debug envs set -D TX_INTERVAL=20 via base_debug)
 #elif DEBUG
-  const uint32_t TX_INTERVAL=60;
+  const uint32_t TX_INTERVAL=300;
 #else
-  const uint32_t TX_INTERVAL=60;
+  const uint32_t TX_INTERVAL=300;   // 5 min default sampling - see docs/power-optimization.md
 #endif
 
 #define LMIC_CLOCK_ERROR_PERCENTAGE 5
