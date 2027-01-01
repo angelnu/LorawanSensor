@@ -5,7 +5,7 @@ get it, and which parts are optional. There are three classes:
 
 | Class | Tool | Needed for |
 |---|---|---|
-- Python version: CI is green on **Python 3.15.3** with PlatformIO 6.2.0 (2026-12-31 Renovate bump, 19/19 envs in the daily cron). Some local packagings still reject 3.15 with `Python version must be 3.10...3.14` (Homebrew did) - if yours does, use the project `.venv` below (tested with Python 3.13).
+| required | PlatformIO Core (+ Python 3.10-3.14, git) | building everything |
 | required | OpenOCD | provisioning keys in CI/pipeline (no login to download) |
 | optional | STM32CubeProgrammer (STM32CubeProgrammer CLI + GUI) | one-time option-byte board prep, local flashing; **cannot be fetched by CI** (ST account login) |
 | optional | Nordic Power Profiler II (+ udev rules) | power/current measurements |
@@ -20,7 +20,7 @@ below when possible.
 - Install: `pip install platformio` into a virtualenv, or use the project
   venv: `.venv/bin/pio` (create with `uv venv --python 3.13 .venv && uv
   pip install --python .venv/bin/python platformio`).
-- PlatformIO Core currently supports Python 3.10-3.14 only (not 3.15 yet).
+- Python version: CI is green on **Python 3.15.3** with PlatformIO 6.2.0 (valid Jobs 2027-01-01 05:27, 19/19 envs). Some local packagings still reject 3.15 with `Python version must be 3.10...3.14` (Homebrew did) - if yours does, use the project `.venv` below (tested with Python 3.13).
 - Docs: https://docs.platformio.org/en/latest/core/installation.html
 - Everything else (frameworks, toolchains, libraries, pinned versions) is
   downloaded from the PlatformIO Registry **without any login** - that is
